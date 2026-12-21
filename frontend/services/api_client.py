@@ -3,7 +3,7 @@ from typing import Any
 import requests
 import streamlit as st
 
-DEFAULT_BACKEND_URL = "http://localhost:8000"
+DEFAULT_BACKEND_URL = "https://ats-score-ai.streamlit.app/"
 
 
 def _backend_url() -> str:
