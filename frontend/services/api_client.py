@@ -1,83 +1,173 @@
-from typing import Any
+
+import asyncio
+import json
+from io import BytesIO
+from types import SimpleNamespace
 
 import requests
 import streamlit as st
 
-DEFAULT_BACKEND_URL = "https://ats-score-ai.streamlit.app/"
+from fastapi import HTTPException, UploadFile
+from fastapi.security import HTTPAuthorizationCredentials
 
 
-def _backend_url() -> str:
+@st.cache_resource
+def _load_models():
+    import spacy
+    from sentence_transformers import SentenceTransformer
+
+    nlp = spacy.load("en_core_web_sm")
+
+    embedder = SentenceTransformer(
+        "all-MiniLM-L6-v2",
+        device="cpu",
+    )
+
+    return nlp, embedder
+
+
+def _get_request():
+    nlp, embedder = _load_models()
+
+    return SimpleNamespace(
+        app=SimpleNamespace(
+            state=SimpleNamespace(
+                nlp=nlp,
+                embedder=embedder,
+            )
+        )
+    )
+
+
+def _get_user(access_token: str):
+    from backend.api.auth import get_current_user
+
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=access_token,
+    )
+
+    return get_current_user(credentials)
+
+
+def _execute(operation):
     try:
-        return st.secrets["backend"]["url"]
-    except (KeyError, FileNotFoundError):
-        return DEFAULT_BACKEND_URL
+        return operation()
+
+    except HTTPException as exc:
+        response = requests.Response()
+        response.status_code = exc.status_code
+        response._content = json.dumps(
+            {"detail": exc.detail}
+        ).encode("utf-8")
+
+        raise requests.HTTPError(
+            str(exc.detail),
+            response=response,
+        ) from exc
 
 
-def _auth_headers(access_token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {access_token}"}
+def health_check():
+    from backend.api.routes import health_check as backend_health
 
-
-def health_check() -> dict[str, Any]:
-    response = requests.get(f"{_backend_url()}/api/v1/health", timeout=10)
-    response.raise_for_status()
-    return response.json()
+    return _execute(
+        lambda: asyncio.run(
+            backend_health(_get_request())
+        )
+    )
 
 
 def analyze_resume(
     resume_file,
     access_token: str,
     job_description: str = "",
-) -> dict[str, Any]:
-    files = {
-        "resume": (resume_file.name, resume_file.getvalue(), resume_file.type),
-    }
-    data = {"job_description": job_description}
-    response = requests.post(
-        f"{_backend_url()}/api/v1/analyze-resume",
-        files=files,
-        data=data,
-        headers=_auth_headers(access_token),
-        timeout=180,
+):
+    from backend.api.routes import analyze_resume as backend_analyze
+
+    async def run():
+        user_id = _get_user(access_token)
+
+        uploaded_file = UploadFile(
+            file=BytesIO(resume_file.getvalue()),
+            filename=resume_file.name,
+        )
+
+        try:
+            result = await backend_analyze(
+                request=_get_request(),
+                resume=uploaded_file,
+                job_description=job_description,
+                user_id=user_id,
+            )
+
+            return result.model_dump(mode="json")
+
+        finally:
+            await uploaded_file.close()
+
+    return _execute(lambda: asyncio.run(run()))
+
+
+def get_history(access_token: str):
+    from backend.api.routes import get_history as backend_history
+
+    return _execute(
+        lambda: asyncio.run(
+            backend_history(
+                user_id=_get_user(access_token)
+            )
+        )
     )
-    response.raise_for_status()
-    return response.json()
 
 
-def get_history(access_token: str) -> list[dict[str, Any]]:
-    response = requests.get(
-        f"{_backend_url()}/api/v1/history",
-        headers=_auth_headers(access_token),
-        timeout=30,
+def delete_history_entry(
+    analysis_id: str,
+    access_token: str,
+):
+    from backend.api.routes import delete_history_entry as backend_delete
+
+    return _execute(
+        lambda: asyncio.run(
+            backend_delete(
+                analysis_id=analysis_id,
+                user_id=_get_user(access_token),
+            )
+        )
     )
-    response.raise_for_status()
-    return response.json()
 
 
-def delete_history_entry(analysis_id: str, access_token: str) -> None:
-    response = requests.delete(
-        f"{_backend_url()}/api/v1/history/{analysis_id}",
-        headers=_auth_headers(access_token),
-        timeout=30,
+def generate_pdf(
+    analysis_data: dict,
+    access_token: str,
+):
+    from backend.api.routes import generate_pdf as backend_pdf
+    from backend.models.schemas import AnalysisResponse
+
+    response = _execute(
+        lambda: asyncio.run(
+            backend_pdf(
+                data=AnalysisResponse.model_validate(analysis_data),
+                user_id=_get_user(access_token),
+            )
+        )
     )
-    response.raise_for_status()
+
+    return response.body
 
 
-def generate_pdf(analysis_data: dict[str, Any], access_token: str) -> bytes:
-    response = requests.post(
-        f"{_backend_url()}/api/v1/generate-pdf",
-        json=analysis_data,
-        headers=_auth_headers(access_token),
-        timeout=60,
+def get_history_pdf(
+    analysis_id: str,
+    access_token: str,
+):
+    from backend.api.routes import generate_history_pdf
+
+    response = _execute(
+        lambda: asyncio.run(
+            generate_history_pdf(
+                analysis_id=analysis_id,
+                user_id=_get_user(access_token),
+            )
+        )
     )
-    response.raise_for_status()
-    return response.content
 
-
-def get_history_pdf(analysis_id: str, access_token: str) -> bytes:
-    response = requests.get(
-        f"{_backend_url()}/api/v1/history/{analysis_id}/pdf",
-        headers=_auth_headers(access_token),
-        timeout=60,
-    )
-    response.raise_for_status()
-    return response.content
+    return response.body
