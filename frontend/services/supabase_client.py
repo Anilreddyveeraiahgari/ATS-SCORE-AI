@@ -44,12 +44,17 @@ def _missing_config() -> str | None:
     return None
 
 
-@st.cache_resource
 def get_client() -> Client | None:
-    """Cached singleton — preserves PKCE state across Streamlit reruns."""
     if _missing_config():
         return None
-    return create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+    if "supabase_auth_client" not in st.session_state:
+        st.session_state["supabase_auth_client"] = create_client(
+            SUPABASE_URL,
+            SUPABASE_ANON_KEY,
+        )
+
+    return st.session_state["supabase_auth_client"]
 
 
 def _session_dict(session, user) -> dict[str, Any]:

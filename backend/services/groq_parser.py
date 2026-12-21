@@ -117,8 +117,8 @@ def parse_resume(raw_text: str) -> dict:
     raw_response = _call_groq(client, RESUME_SYSTEM_PROMPT, prompt)
     result = _try_parse_json(raw_response)
 
-    if result is None:
-        return _validate_resume_result(result)
+    if result is not None:
+      return _validate_resume_result(result)
 
     logger.warning(
         "Groq resume parse: first attempt returned invalid JSON, retrying..."
