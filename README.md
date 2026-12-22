@@ -38,6 +38,40 @@ It supports general resume evaluation and job description comparison through an 
 - User-specific analysis history
 - PDF report export functionality
 
+
+## Machine Learning Research & Fine-Tuning
+
+In addition to the deployed ATS application, this project includes a domain-specific sentence embedding experiment for resume and job description matching.
+
+### Experimental Model
+
+- Base model: all-mpnet-base-v2
+- Architecture: MPNet
+- Embedding dimensions: 768
+- Dataset: 280 resume and job description pairs
+- Training epochs: 10
+- Batch size: 16
+
+### Model Performance
+
+| Evaluation Metric | Result |
+|---|---:|
+| Base Model MAE | 0.1946 |
+| Fine-Tuned Model MAE | 0.0985 |
+| Reported MAE Reduction | 49.37% |
+| Validation Pearson Correlation | 0.7731 |
+| Validation Spearman Correlation | 0.7676 |
+
+The experimental fine-tuning reduced the recorded mean absolute error. Further evaluation on a larger independent dataset is needed to establish generalization.
+
+### Experimental Resources
+
+- [ML Experiment Documentation](ml_experiments/README.md)
+- [Semantic Embedding Notebook](ml_experiments/notebooks/02_BERT_EMBEDDINGS.ipynb)
+
+The fine-tuned MPNet model is maintained as a separate research component. The live application uses all-MiniLM-L6-v2 and Groq for its production analysis pipeline.
+
+
 ## Technology Stack
 
 | Category | Technologies |
