@@ -31,3 +31,20 @@ backend/logs/
 # IDE
 .vscode/
 .idea/
+
+# Machine Learning datasets
+ml_experiments/data/*
+
+# Trained models and checkpoints
+ml_experiments/models/*
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+
+# Generated ML artifacts
+ml_experiments/artifacts/*
+*.pkl
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
