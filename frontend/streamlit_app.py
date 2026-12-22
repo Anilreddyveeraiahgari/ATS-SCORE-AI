@@ -54,7 +54,15 @@ if st.user.is_logged_in:
             "email": account["email"],
         })
 
-    except Exception:
+    except Exception as exc:
+        print(
+            "Google account linking error:",
+            type(exc).__name__,
+            "Error code:",
+            getattr(exc, "code", "Unknown"),
+            flush=True,
+        )
+
         st.session_state["access_token"] = None
         st.session_state["user_id"] = None
         st.session_state["user_email"] = None
