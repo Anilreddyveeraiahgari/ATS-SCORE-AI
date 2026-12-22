@@ -56,6 +56,12 @@ if st.user.is_logged_in:
 
     except Exception as exc:
         print(
+            "Missing attribute:",
+            getattr(exc, "name", "Unknown"),
+            flush=True,
+        )
+
+        print(
             "Google account linking error:",
             type(exc).__name__,
             "Error code:",
