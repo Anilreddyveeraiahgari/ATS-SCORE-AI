@@ -39,7 +39,29 @@ def _get_request():
     )
 
 
+
 def _get_user(access_token: str):
+    if access_token == "native-google":
+        from frontend.services.native_google import (
+            get_native_google_user,
+        )
+
+        try:
+            account = get_native_google_user()
+        except Exception:
+            raise HTTPException(
+                status_code=401,
+                detail="Google session is invalid. Sign in again.",
+            ) from None
+
+        if not account:
+            raise HTTPException(
+                status_code=401,
+                detail="Google authentication required.",
+            )
+
+        return account["user_id"]
+
     from backend.api.auth import get_current_user
 
     credentials = HTTPAuthorizationCredentials(
@@ -48,6 +70,7 @@ def _get_user(access_token: str):
     )
 
     return get_current_user(credentials)
+
 
 
 def _execute(operation):
